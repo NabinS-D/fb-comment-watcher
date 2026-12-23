@@ -1,0 +1,43 @@
+name: Meta Token Expiry Watchdog
+
+on:
+  schedule:
+    - cron: '45 3 * * *' # Daily at 09:30 NPT (03:45 UTC)
+  workflow_dispatch:
+    inputs:
+      force_email:
+        description: "Send full health dashboard email even if all tokens are OK"
+        type: boolean
+        default: true
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check all Meta Page tokens
+        env:
+          FB_TOKEN_CREEPTOONS: ${{ secrets.FB_TOKEN_CREEPTOONS }}
+          FB_TOKEN_OURCOZYORBIT: ${{ secrets.FB_TOKEN_OURCOZYORBIT }}
+          FB_TOKEN_ASMR_RESTORATION: ${{ secrets.FB_TOKEN_ASMR_RESTORATION }}
+          FB_TOKEN_ODDLY_ENCOUNTERED: ${{ secrets.FB_TOKEN_ODDLY_ENCOUNTERED }}
+          FB_TOKEN_UNTAMED_HABITS: ${{ secrets.FB_TOKEN_UNTAMED_HABITS }}
+          FB_TOKEN_CHEMISTRY_ONLY: ${{ secrets.FB_TOKEN_CHEMISTRY_ONLY }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+        run: |
+          if [ "${{ inputs.force_email }}" = "true" ]; then
+            python token_watchdog.py --force-email
+          else
+            python token_watchdog.py
+          fi

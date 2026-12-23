@@ -1,0 +1,72 @@
+name: Multi-Page Facebook Comment Watcher
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (1 = preview, 0 = post live)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fb-comment-watcher
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore watcher state
+        uses: actions/cache/restore@v4
+        with:
+          path: state/fb_watcher_state.json
+          key: fb-watcher-state-${{ github.run_id }}
+          restore-keys: |
+            fb-watcher-state-
+
+      - name: Run Multi-Page Facebook comment sweep
+        env:
+          FB_TOKEN_CREEPTOONS: ${{ secrets.FB_TOKEN_CREEPTOONS }}
+          FB_TOKEN_OURCOZYORBIT: ${{ secrets.FB_TOKEN_OURCOZYORBIT }}
+          FB_TOKEN_ASMR_RESTORATION: ${{ secrets.FB_TOKEN_ASMR_RESTORATION }}
+          FB_TOKEN_ODDLY_ENCOUNTERED: ${{ secrets.FB_TOKEN_ODDLY_ENCOUNTERED }}
+          FB_TOKEN_UNTAMED_HABITS: ${{ secrets.FB_TOKEN_UNTAMED_HABITS }}
+          FB_TOKEN_CHEMISTRY_ONLY: ${{ secrets.FB_TOKEN_CHEMISTRY_ONLY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || vars.DRY_RUN || '0' }}
+        run: python watcher.py
+
+      - name: Save watcher state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state/fb_watcher_state.json
+          key: fb-watcher-state-${{ github.run_id }}
+
+      - name: Commit activity log (if updated)
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain logs/)" ]; then
+            git config user.name "fb-comment-watcher[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add logs/activity_log.csv logs/activity_log.jsonl
+            git commit -m "Log Facebook comment activity [skip ci]"
+            git pull --rebase --autostash origin main || true
+            git push origin HEAD:main
+          fi
