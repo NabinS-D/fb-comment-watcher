@@ -277,7 +277,7 @@ def _validate_text(text: str, finish_reason: str, require_emoji: bool = True) ->
         return "missing terminal punctuation or emoji"
     if _ANTI_SLOP_RE.search(text):
         return "matched banned AI-slop phrase"
-    if len(_HAS_EMOJI_RE.findall(text)) > 3:
+    if len(_HAS_EMOJI_RE.findall(text)) > 5:
         return "too many emojis"
     if require_emoji and not _HAS_EMOJI_RE.search(text):
         return "missing natural emoji"
