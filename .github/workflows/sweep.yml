@@ -1,8 +1,7 @@
 name: Multi-Page Facebook Comment Watcher
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # Triggered every 30m via cron-job.org (workflow_dispatch) for reliable cadence
   workflow_dispatch:
     inputs:
       dry_run:
